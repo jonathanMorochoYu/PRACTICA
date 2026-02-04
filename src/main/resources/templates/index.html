@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>personas</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; max-width: 720px; }
+    form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    input { padding: 8px; }
+    button { padding: 8px 12px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #ddd; padding: 8px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h2>Personas</h2>
+
+  <form id="form">
+    <input id="nombre" placeholder="Nombre" required />
+    <input id="apellido" placeholder="Apellido" required />
+    <input id="edad" type="number" placeholder="Edad" min="0" />
+    <button type="submit">Agregar</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Nombre</th><th>Apellido</th><th>Edad</th><th>Acción</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+<script>
+const api = "/api/personas";
+const tbody = document.getElementById("tbody");
+
+async function cargar() {
+  try {
+    const res = await fetch(api);
+    if (!res.ok) throw new Error("GET failed: " + res.status);
+    const data = await res.json();
+    tbody.innerHTML = "";
+    data.forEach(p => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${p.id}</td>
+        <td>${p.nombre}</td>
+        <td>${p.apellido}</td>
+        <td>${p.edad ?? ""}</td>
+        <td><button type="button" data-id="${p.id}">Eliminar</button></td>
+      `;
+      tr.querySelector("button").addEventListener("click", async () => {
+        try {
+          const del = await fetch(`${api}/${p.id}`, { method: "DELETE" });
+          if (!del.ok) throw new Error("DELETE failed: " + del.status);
+          await cargar();
+        } catch (e) {
+          alert("Error eliminando: " + e.message);
+          console.error(e);
+        }
+      });
+      tbody.appendChild(tr);
+    });
+  } catch (e) {
+    alert("Error cargando lista: " + e.message);
+    console.error(e);
+  }
+}
+
+document.getElementById("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const persona = {
+    nombre: document.getElementById("nombre").value.trim(),
+    apellido: document.getElementById("apellido").value.trim(),
+    edad: document.getElementById("edad").value ? Number(document.getElementById("edad").value) : null
+  };
+
+  try {
+    const res = await fetch(api, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(persona)
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error("POST failed: " + res.status + " - " + txt);
+    }
+    e.target.reset();
+    await cargar();
+  } catch (err) {
+    alert("Error agregando: " + err.message);
+    console.error(err);
+  }
+});
+
+cargar();
+</script>
+
+</body>
+</html>
